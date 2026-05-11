@@ -1,0 +1,16 @@
+{
+  "name": "harness-research",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "run-experiment": "bun evaluator/runner.ts",
+    "compare": "bun evaluator/compare.ts"
+  },
+  "dependencies": {
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.0.0"
+  }
+}

@@ -1,0 +1,54 @@
+%!TEX root = ../main.tex
+            
+\subsection{Potential revert in function \tcode{claimPosition()}}
+\label{subsec:bve_f03}
+
+\smallskip\noindent\textbf{Status}\tab Confirmed
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+The \code{claimPosition()} function iterates through all batches to calculate the rewards and then transfers them to users by the \code{\_distributeReward()} function. In scenarios where a centralized reward token blocks the user, the reward transfer will fail when invoking the \code{\_distributeReward()} function. Consequently, the rewards from all batches will be lost for the user.
+
+\begin{lstlisting}[language=Solidity, caption=contracts/PiperXswapV3Farm.sol, firstnumber=268]
+    function claimPosition(uint256 stTokenId) external {
+        require(stakingToken.ownerOf(stTokenId) == msg.sender, "Not owner");
+       
+        // Destructure the position tuple
+        (
+            ,  // tokenId
+            ,
+            ,
+            ,
+            uint160 lastSecondsPerLiquidityInsideX128,
+            // lastUpdateTime
+        ) = stakingToken.positions(stTokenId);
+       
+        for (uint256 j = 0; j < rewardBatches.length; j++) {
+            RewardBatch storage batch = rewardBatches[j];
+            if (batch.active) {
+                (uint256 reward, uint160 currentSecondsPerLiquidity) = calculatePositionRewards(stTokenId, j);
+                if (reward > 0) {
+                    // Update position state
+                    lastSecondsPerLiquidityInsideX128 = currentSecondsPerLiquidity;
+ 
+ 
+                    // Update batch distributed amount
+                    batch.distributed += reward;
+ 
+ 
+                    // Transfer reward
+                    _distributeReward(msg.sender, j, reward);
+                    emit RewardsClaimed(msg.sender, j, reward);
+                }
+            }
+        }
+    } 
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Add a parameter to the \code{claimPosition()} function so that users can specify a list of batch IDs to claim rewards.
+
+\noindent\textbf{Feedback from the project}\tab
+The contract is upgradable. If such a situation occurs, we will enhance it by upgrading the contract. 

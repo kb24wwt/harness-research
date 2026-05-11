@@ -1,0 +1,13 @@
+%!TEX root = ../main.tex
+            
+\subsection{Potential centralization risk}
+\label{subsec:bve_n01}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+Both the contracts \code{PiperXswapV2Farm} and \code{PiperXswapV3Farm} include privileged functions, such as \code{addRewardBatch()} and \code{cleanExpiredRewards()}. If the owner's private key is lost or maliciously exploited, it could potentially cause losses to users.
+
+\smallskip
+\noindent\textbf{Feedback from the project}\tab
+This is by design.

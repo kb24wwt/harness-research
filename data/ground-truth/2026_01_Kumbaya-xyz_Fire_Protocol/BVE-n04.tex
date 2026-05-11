@@ -1,0 +1,76 @@
+\subsection{Use proper fire token recipients}
+\label{subsec:bve_n04}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{FireToken}, the token purchase triggers a skim mechanism that converts a portion of the fire tokens into credits for buyers (i.e., the input \code{to} of the function \code{\_update()}). Buyers can then send their credits to creators via the functions \code{gift()} and \code{giftWithSig()} in the contract \code{FuelVault}. However, if the buyer is a contract that does not implement corresponding gifting logic, the converted credits become permanently locked in the contract \code{FuelVault}. The project must ensure that users and potential integrators are aware of this potential risk.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireToken.sol, firstnumber=238]
+    function _update(address from, address to, uint256 value) internal override {
+        // Only skim on:
+        // 1. Pre-graduation (graduated == false)
+        // 2. Pool is set (pool != address(0)) - prevents skim during constructor mints
+        // 3. Buys (from == pool) - transfers FROM pool means user is buying
+        // 4. Skim is configured (skimBps > 0)
+        // 5. Not bypassed - graduator sets bypass during fee collection
+        if (!graduated && !bypass && pool != address(0) && from == pool && skimBps > 0) {
+            uint256 skimAmount = (value * skimBps) / 10000;
+
+            if (skimAmount > 0) {
+                // Transfer the non-skimmed portion to the buyer
+                super._update(from, to, value - skimAmount);
+
+                // Transfer the skimmed portion to FuelVault
+                super._update(from, fuelVault, skimAmount);
+
+                // Credit the buyer in FuelVault with the skimmed tokens
+                // This makes the skimmed tokens available as "fuel" for the buyer
+                IFuelVault(fuelVault).deposit(to, address(this), skimAmount);
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=src/FuelVault.sol, firstnumber=227]
+    function gift(address creator, address token, uint256 amount) external whenNotPaused {
+        _gift(msg.sender, creator, token, amount);
+    }
+
+    /// @notice Gift credits via EIP-712 signature (for gasless gifting)
+    /// @param permit Gift permit struct
+    /// @param signature EIP-712 signature from the user
+    /// @dev Allows guardian to relay gift transactions on behalf of users
+    function giftWithSig(
+        GiftPermit calldata permit,
+        bytes calldata signature
+    ) external whenNotPaused {
+        // Validate deadline
+        if (block.timestamp > permit.deadline) revert PermitExpired();
+
+        // Validate nonce
+        if (permit.nonce != giftNonces[permit.user]) revert InvalidNonce();
+
+        // Build struct hash
+        bytes32 structHash = keccak256(
+            abi.encode(
+                GIFT_PERMIT_TYPEHASH,
+                permit.user,
+                permit.creator,
+                permit.token,
+                permit.amount,
+                permit.deadline,
+                permit.nonce
+            )
+        );
+
+        // Verify signature
+        bytes32 digest = _hashTypedDataV4(structHash);
+        if (!SignatureChecker.isValidSignatureNow(permit.user, digest, signature)) {
+            revert InvalidSignature();
+        }
+
+        // Increment nonce
+        giftNonces[permit.user]++;
+
+        // Execute gift
+        _gift(permit.user, permit.creator, permit.token, permit.amount);
+    }
+\end{lstlisting}

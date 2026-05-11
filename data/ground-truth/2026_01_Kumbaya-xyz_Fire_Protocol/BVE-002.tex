@@ -1,0 +1,44 @@
+\subsection{Token ignition may fail due to front-running attacks}
+\label{subsec:bve_002}
+
+\smallskip\noindent\textbf{Severity}\tab Medium
+
+\smallskip\noindent\textbf{Status}\tab Confirmed
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{FireLaunch}, the function \code{ignite()} deploys a new fire token and creates a corresponding pool with the provided numeraire token. In the process, if the corresponding pool exists and is initialized, the transaction fails due to the check in the function \code{\_setupPool()}. However, this design is vulnerable to a front-running attack, leading to potential DoS issues. Specifically, since the fire token address is deterministic, an attacker may front-run users' ignition to create and initialize the corresponding pool. As a result, users may fail to ignite due to the front-running attack.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireLaunch.sol, firstnumber=302]
+    function _setupPool(
+        address token,
+        IgniteParams calldata params,
+        bool isToken0
+    ) internal returns (address pool) {
+        pool = factory.getPool(token, params.numeraire, params.feeTier);
+
+        if (pool == address(0)) {
+            // Pool doesn't exist, create it
+            pool = factory.createPool(token, params.numeraire, params.feeTier);
+        } else {
+            // Pool exists - check if already initialized
+            (uint160 sqrtPriceX96Existing,,,,,, ) = IUniswapV3Pool(pool).slot0();
+            if (sqrtPriceX96Existing != 0) revert PoolAlreadyInitialized();
+        }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Impact}\tab
+Users may fail to ignite due to front-running attacks.
+
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Revise the code accordingly.
+
+
+\smallskip
+\noindent\textbf{Clarification from BlockSec}\tab
+The front-running risks can be mitigated through the single-sequencer design of the \code{MegaETH} chain. However, if the project plans to deploy the protocol on other networks (e.g., Ethereum), such risks will still exist, and the project must revise the design accordingly.
+

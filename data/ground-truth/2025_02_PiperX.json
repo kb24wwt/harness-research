@@ -1,0 +1,149 @@
+{
+  "project": "2025_02_PiperX",
+  "findings": [
+    {
+      "id": "BVE-001",
+      "severity": "HIGH",
+      "category": "reentrancy",
+      "file": "contracts/PiperXswapV2Farm.sol",
+      "lines": {
+        "start": 239,
+        "end": 263
+      },
+      "title": "Potential reentrancy vulnerability in function safeRewardTransfer()",
+      "description": "In the function safeRewardTransfer() of the contract PiperXV2Farm, if the batch reward token is native token, the contract uses a low-level call to transfer the reward to users. This introduces a potential reentrancy vulnerability. The amountToTransfer is calculated within the calculatePositionRewards() function and depends on the _user.rewardDebt for its calculation. Notably, the _user.rewardDebt for users is updated after invoking the safeRewardTransfer(). An attacker can exploit the reentranc"
+    },
+    {
+      "id": "BVE-101",
+      "severity": "HIGH",
+      "category": "token-management",
+      "file": "contracts/PiperXswapV3Farm.sol",
+      "lines": {
+        "start": 204,
+        "end": 217
+      },
+      "title": "Lack of burning token in function withdraw()",
+      "description": "When the user stakes the specified NFT to PiperXswapV3Farm, a corresponding staked NFT will be minted. However, when the user invokes the withdraw() function to withdraw the original NFT back, the staked NFT is not burned. This omission allows a malicious attacker to reuse the specified NFT to repeatedly perform staking and withdrawal operations, thereby earning rewards multiple times."
+    },
+    {
+      "id": "BVE-102",
+      "severity": "HIGH",
+      "category": "erc-compliance",
+      "file": "contracts/PiperXswapV3Farm.sol",
+      "lines": {
+        "start": 99,
+        "end": 134
+      },
+      "title": "Lack of implementation of function onERC721Received()",
+      "description": "The contract PiperXV3Farm allows users to send NFTs through the function stake(). However, the contract does not implement the onERC721Received function, which is required by the ERC-721 standard, and NFT transfers will fail."
+    },
+    {
+      "id": "BVE-103",
+      "severity": "HIGH",
+      "category": "access-control",
+      "file": "contracts/PiperXswapV3Farm.sol",
+      "lines": {
+        "start": 204,
+        "end": 210
+      },
+      "title": "Incorrect visibility of function claimPosition()",
+      "description": "In the contract PiperXV3Farm, the function claimPosition() is declared as external, and the withdraw() function externally calls the claimPosition() function through this.claimPosition(). In this external call, msg.sender is the contract's address and is not the owner of the staked NFT. As a result, all the calls to the function withdraw() would fail."
+    },
+    {
+      "id": "BVE-104",
+      "severity": "HIGH",
+      "category": "logic-error",
+      "file": "contracts/PiperXswapV3Farm.sol",
+      "lines": {
+        "start": 119,
+        "end": 142
+      },
+      "title": "Potential incorrect secondsPerLiquidityInsideX128",
+      "description": "The function stake() retrieves the variable secondsPerLiquidityInsideX128 and stores it in the staked NFT for users. However, the reward batches that have not started will also use this value instead of the time when the reward batch starts. Therefore, users who stake before the start of batches may claim more rewards than they should."
+    },
+    {
+      "id": "BVE-105",
+      "severity": "HIGH",
+      "category": "logic-error",
+      "file": "contracts/PiperXswapV3Farm.sol",
+      "lines": {
+        "start": 155,
+        "end": 190
+      },
+      "title": "Incorrect reward calculation in function calculatePositionRewards()",
+      "description": "The function calculatePositionRewards() does not consider the expirationTime for reward calculation. Specifically, secondsInRangeX128, which is used to calculate the designated reward, is calculated with (secondsPerLiquidityInsideX128 - lastSecondsPerLiquidityInsideX128). However, secondsPerLiquidityInsideX128 represents the snapshot of seconds per liquidity for the range at the time of invoking function calculatePositionRewards() rather than the expirationTime. This can result in the incorrect "
+    },
+    {
+      "id": "BVE-106",
+      "severity": "MEDIUM",
+      "category": "access-control",
+      "file": "contracts/stPiperXV3NFT.sol",
+      "lines": {
+        "start": 26,
+        "end": 28
+      },
+      "title": "Lack of initialization of DEFAULT_ADMIN_ROLE",
+      "description": "In the stPiperXV3NFT contract, the constructor initializes the MINTER_ROLE role and assigns it to a specified address _minter. However, the DEFAULT_ADMIN_ROLE is not granted to any entity or account. This results in the broken access control mechanism for this contract. For instance, if there are multiple PiperXswapV3Farm contracts interacting with the same stPiperXV3NFT contract, this design creates a critical limitation: it becomes impossible to add, change, or remove the MINTER_ROLE or any ot"
+    },
+    {
+      "id": "BVE-F01",
+      "severity": "INFO",
+      "category": "centralization",
+      "file": "contracts/PiperXswapV2Farm.sol",
+      "lines": {
+        "start": 81,
+        "end": 104
+      },
+      "title": "Check the length of the rewardBatches",
+      "description": "In the contract PiperXswapV2Farm, batches can be added to the rewardBatches array via the privileged function addRewardBatch(). Notably, there is no predefined limit on the length of this array. Furthermore, the contract provides the cleanExpiredRewards() function to reclaim remaining rewards from expired batches. However, it does not remove expired batches from the array, leading to a potential continuous increase in the size of the array over time. The contract PiperXV3Farm has a similar probl"
+    },
+    {
+      "id": "BVE-F02",
+      "severity": "INFO",
+      "category": "logic-error",
+      "file": "contracts/PiperXswapV3Farm.sol",
+      "lines": {
+        "start": 268,
+        "end": 285
+      },
+      "title": "Improper reward distribution in function _distributeReward()",
+      "description": "In the contract PiperXswapV3Farm, the function _distributeReward() transfers a calculated reward amount to a user only if the remaining batch reward is sufficient. This differs from the approach in the contract PiperXswapV2Farm, where the safeRewardTransfer() function ensures that users receive a reward by transferring the minimum value among the contract's reward balance, the calculated reward amount, and the remaining batch reward. This difference in logic means that in scenarios where the rem"
+    },
+    {
+      "id": "BVE-F03",
+      "severity": "INFO",
+      "category": "dos-revert",
+      "file": "contracts/PiperXswapV3Farm.sol",
+      "lines": {
+        "start": 268,
+        "end": 300
+      },
+      "title": "Potential revert in function claimPosition()",
+      "description": "The claimPosition() function iterates through all batches to calculate the rewards and then transfers them to users by the _distributeReward() function. In scenarios where a centralized reward token blocks the user, the reward transfer will fail when invoking the _distributeReward() function. Consequently, the rewards from all batches will be lost for the user."
+    },
+    {
+      "id": "BVE-N01",
+      "severity": "INFO",
+      "category": "centralization",
+      "file": "contracts/unknown",
+      "lines": {
+        "start": 1,
+        "end": 1
+      },
+      "title": "Potential centralization risk",
+      "description": "Both the contracts PiperXswapV2Farm and PiperXswapV3Farm include privileged functions, such as addRewardBatch() and cleanExpiredRewards(). If the owner's private key is lost or maliciously exploited, it could potentially cause losses to users."
+    },
+    {
+      "id": "BVE-N02",
+      "severity": "INFO",
+      "category": "initialization",
+      "file": "contracts/PiperXswapV2Farm.sol",
+      "lines": {
+        "start": 247,
+        "end": 267
+      },
+      "title": "Potential conflict when cleaning expired rewards",
+      "description": "In the contract PiperXV2Farm, the cleanExpiredRewards() function allows the DEFAULT_ADMIN_ROLE role to withdraw all the remaining rewards from the batch once a batch's expirationTime has passed. If users try to claim rewards after the function cleanExpiredRewards() is executed, they will get no rewards. The contract piperXV3Farm has a similar problem."
+    }
+  ]
+}

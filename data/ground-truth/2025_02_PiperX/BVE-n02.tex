@@ -1,0 +1,38 @@
+%!TEX root = ../main.tex
+            
+\subsection{Potential conflict when cleaning expired rewards}
+\label{subsec:bve_n02}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{PiperXV2Farm}, the \code{cleanExpiredRewards()} function allows the\newline
+ \code{DEFAULT\_ADMIN\_ROLE} role to withdraw all the remaining rewards from the batch once a batch's expirationTime has passed. If users try to claim rewards after the function \code{cleanExpiredRewards()} is executed, they will get no rewards. The contract \code{piperXV3Farm} has a similar problem.
+
+\begin{lstlisting}[language=Solidity, caption=contracts/PiperXswapV2Farm.sol, firstnumber=247]
+    function cleanExpiredRewards() external onlyRole(DEFAULT_ADMIN_ROLE) {
+       uint256 currentTimestamp = block.timestamp;
+       for (uint256 i = 0; i < rewardBatches.length; i++) {
+           RewardBatch storage batch = rewardBatches[i];
+           if (batch.active && currentTimestamp > batch.expirationTime) {
+               batch.active = false;
+              
+               // Return any undistributed rewards
+               uint256 remainingRewards = batch.amount - batch.distributed;
+               if (remainingRewards > 0) {
+                   if (batch.rewardToken == address(0)) {
+                       (bool success, ) = msg.sender.call{value: remainingRewards}("");
+                       require(success, "Native token transfer failed");
+                   } else {
+                       IERC20(batch.rewardToken).safeTransfer(msg.sender, remainingRewards);
+                   }
+                   batch.distributed = batch.amount; // Mark all rewards as distributed
+               }
+           }
+       }
+   }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Feedback from the project}\tab
+This is by design.

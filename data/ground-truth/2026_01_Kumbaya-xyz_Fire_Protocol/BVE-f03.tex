@@ -1,0 +1,159 @@
+\subsection{Remove redundant code}
+\label{subsec:bve_f03}
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \tcode{Version 2}
+ 
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+There are several redundant codes. It is recommended to remove them for better code readability. Specifically, the following code should be removed or revised.
+
+1. In the contract \code{FireLaunch},  the variable  \code{reqI24} defined in the \code{\_validateRegistryRequirements()} function is unused.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireLaunch.sol, firstnumber=425]
+        int24 reqI24;
+\end{lstlisting}
+
+1. In the contract \code{FireLaunch}, the error \code{TickUpperMismatch()} is unused.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireLaunch.sol, firstnumber=159]
+    error TickUpperMismatch();
+\end{lstlisting}
+
+1. In the contract \code{TokenAddressMiner},  the functions \code{isToken1()} and \code{mineSaltForToken1()} are redundant.
+
+\begin{lstlisting}[language=Solidity, caption=src/libraries/TokenAddressMiner.sol, firstnumber=65]
+    function isToken1(address token, address numeraire) internal pure returns (bool) {
+        return token > numeraire;
+    }
+
+    /// @notice Mine a salt that produces a token address > numeraire (token is token1)
+    /// @dev This is expensive on-chain! Only for testing. Use off-chain mining in production.
+    /// @param deployer The FireLaunch address
+    /// @param initCodeHash The token's init code hash
+    /// @param numeraire The numeraire address
+    /// @param startSalt Starting salt value
+    /// @param maxIterations Maximum iterations before reverting
+    /// @return salt The found salt
+    /// @return tokenAddress The resulting token address
+    function mineSaltForToken1(
+        address deployer,
+        bytes32 initCodeHash,
+        address numeraire,
+        uint256 startSalt,
+        uint256 maxIterations
+    ) internal pure returns (bytes32 salt, address tokenAddress) {
+        for (uint256 i = 0; i < maxIterations; i++) {
+            salt = bytes32(startSalt + i);
+            tokenAddress = computeAddress(deployer, salt, initCodeHash);
+            if (tokenAddress > numeraire) {
+                return (salt, tokenAddress);
+            }
+        }
+        revert("TokenAddressMiner: salt not found");
+    }
+\end{lstlisting}
+
+1. In the contract \code{FireRegistry}, the keyword \code{override} used for many public variables is redundant.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireRegistry.sol, firstnumber=86]
+    /// @notice Address authorized to relay fuel gifts and trigger graduations
+    /// @dev The guardian can graduate tokens immediately (no grace period wait)
+    address public override guardian;
+
+    /// @notice Fire protocol treasury address
+    /// @dev Receives graduationFeeBps % of fees at graduation and pre-graduation claims
+    address public override treasury;
+
+    /// @notice Integrator (Kumbaya) address for fee sharing
+    /// @dev Receives remainder of graduation fees AND must be in post-graduation beneficiaries
+    address public override integrator;
+
+    /// @notice Fire's fee on pre-graduation claims and at graduation (basis points)
+    /// @dev Example: 500 = 5% goes to treasury, 95% to integrator
+    uint16 public override graduationFeeBps;
+
+    /// @notice Integrator's required share of post-graduation LP fees (basis points)
+    /// @dev Beneficiary list MUST include integrator with exactly this share
+    uint16 public override streamingFeeBps;
+
+    /// @notice Percentage of gifted fuel that vests vs. becomes liquid (basis points)
+    /// @dev Example: 5000 = 50% vests (unlocks at graduation), 50% liquid immediately
+    uint16 public override fuelVestedBps;
+
+    /// @notice Percentage of creator allocation sent to FuelVault as credits (basis points)
+    /// @dev Remainder goes directly to creator's linear vesting schedule
+    uint16 public override creatorGiftBalanceCaptureBps;
+
+    /// @notice Time after graduation before unclaimed fuel credits are burned (seconds)
+    /// @dev Creators have this long to withdraw their gifted credits post-graduation
+    uint256 public override burnCountdownDuration;
+
+    /// @notice Time after graduation condition met before permissionless graduation (seconds)
+    /// @dev Guardian can graduate immediately; others must wait this long
+    uint256 public override gracePeriodDuration;
+
+    /// @notice Minimum gift amount to prevent dust attacks
+    /// @dev Set low (1e12) to support meme coins with small values
+    uint256 public override minGiftAmount;
+
+    /// @notice Minimum maxShareToBeSoldBps allowed for launches (basis points)
+    /// @dev Ensures sufficient liquidity in bonding curve. Default 3000 = 30%
+    uint16 public override minMaxShareToBeSoldBps;
+
+    /// @notice Delay before force graduation is allowed (seconds)
+    /// @dev After this time, anyone can graduate the token regardless of price
+    /// @dev Default 180 days (6 months), minimum 90 days (3 months)
+    uint256 public override forceGraduationDelay;
+
+    /// @notice Mapping of approved numeraire tokens (e.g., WETH)
+    /// @dev Only tokens in this mapping can be used as the numeraire for launches
+    mapping(address => bool) public override approvedNumeraires;
+
+    /// @notice Mapping of approved fee tiers (100, 500, 3000, 10000)
+    /// @dev Only fee tiers in this mapping can be used for token launches
+    mapping(uint24 => bool) public override approvedFeeTiers;
+
+    // ============ Required Launch Parameters ============
+    // If non-zero, these values are REQUIRED for all launches
+
+    /// @notice Required total supply for all launches (0 = any supply allowed)
+    /// @dev If set, all token launches must use exactly this supply
+    uint256 public override requiredTotalSupply;
+
+    /// @notice Required tick lower for bonding curve (0 = any tick allowed)
+    /// @dev If set, all launches must use exactly this tick lower
+    int24 public override requiredTickLower;
+
+    /// @notice Required tick upper for bonding curve (0 = any tick allowed)
+    /// @dev If set, all launches must use exactly this tick upper
+    int24 public override requiredTickUpper;
+
+    /// @notice Required fee tier for pool (0 = any fee tier allowed)
+    /// @dev If set, all launches must use exactly this fee tier
+    uint24 public override requiredFeeTier;
+
+    /// @notice Required skim percentage (0 = any allowed within bounds)
+    /// @dev If set, all launches must use exactly this skim percentage
+    uint16 public override requiredSkimBps;
+
+    /// @notice Required creator allocation percentage (0 = any allowed within bounds)
+    /// @dev If set, all launches must use exactly this creator allocation
+    uint16 public override requiredCreatorAllocationBps;
+
+    /// @notice Required max share to be sold percentage (0 = any allowed)
+    /// @dev If set, all launches must use exactly this value
+    uint16 public override requiredMaxShareToBeSoldBps;
+
+    /// @notice Required number of positions (0 = any allowed within bounds)
+    /// @dev If set, all launches must use exactly this number of positions
+    uint16 public override requiredNumPositions;
+
+    /// @notice Required vesting duration (0 = any allowed within bounds)
+    /// @dev If set, all launches must use exactly this vesting duration
+    uint256 public override requiredVestingDuration;
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Remove the redundant code.

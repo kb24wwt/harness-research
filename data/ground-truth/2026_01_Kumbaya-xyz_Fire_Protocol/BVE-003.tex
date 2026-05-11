@@ -1,0 +1,29 @@
+\subsection{The circumvention of the tick validation in the \tcode{\_validateRegistryRequirements()} function}
+\label{subsec:bve_003}
+
+\smallskip\noindent\textbf{Severity}\tab Medium
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \tcode{Version 2}
+ 
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{FireRegistry}, the \code{setRequiredTickLower()} and \code{setRequiredTickUpper()} functions enable the protocol owner to set a bonding curve range (i.e., the variables \code{requiredTickLower} and \code{requiredTickUpper}) for all fire tokens. Specifically, both functions do not perform zero-value checks, indicating that a zero-value tick could potentially be a valid starting or graduation tick. However, during token ignition, the tick validation in the \code{\_validateRegistryRequirements()} function performs a non-zero value check for the variables \code{requiredTickLower} and \code{requiredTickUpper}. If either of these variables has previously been set to zero, the tick validation can be circumvented. As a result, creators can set an arbitrary bonding curve range for their fire tokens.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireLaunch.sol, firstnumber=434]
+        int24 reqTickLower = registry.requiredTickLower();
+        int24 reqTickUpper = registry.requiredTickUpper();
+        if (reqTickLower != 0 && reqTickUpper != 0) {
+            bool normalMatch = (params.tickLower == reqTickLower && params.tickUpper == reqTickUpper);
+            bool reverseMatch = (params.tickLower == -reqTickUpper && params.tickUpper == -reqTickLower);
+            if (!normalMatch && !reverseMatch) revert TickLowerMismatch();
+        }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Impact}\tab
+If the variables \code{requiredTickLower} or \code{requiredTickUpper} are set to zero, creators can set an arbitrary bonding curve range for their fire tokens.
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Revise the validation logic accordingly.

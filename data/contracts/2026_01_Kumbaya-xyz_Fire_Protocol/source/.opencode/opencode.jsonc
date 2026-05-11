@@ -1,0 +1,5 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // 注入研究框架插件
+  "plugin": ["file://D:/harness_research/harness/plugin/index.ts"]
+}

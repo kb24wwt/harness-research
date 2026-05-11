@@ -1,0 +1,31 @@
+\subsection{Two-step credit conversion mechanism}
+\label{subsec:bve_n01}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{FuelVault}, the credit conversion through the function \code{deposit()} is implemented in a two-step process. Specifically, a user needs to first transfer fire tokens to the contract \code{FuelVault}, and then invokes the public function \code{deposit()} to convert the fire tokens into credits. However, this design is vulnerable to front-running attacks. To mitigate the risk of credit theft, users must perform an atomic action by combining the token transfer and the invocation of the function \code{deposit()} in a single transaction.
+
+\begin{lstlisting}[language=Solidity, caption=src/FuelVault.sol, firstnumber=202]
+    function deposit(address beneficiary, address token, uint256 amount) external {
+        if (burnExecuted[token]) revert TokenBurned();
+        if (amount == 0) revert ZeroAmount();
+        if (beneficiary == address(0)) revert ZeroAddress();
+
+        // Verify tokens were transferred - balance must cover existing + new credits
+        uint256 requiredBalance = totalCredits[token] + amount;
+        if (IERC20(token).balanceOf(address(this)) < requiredBalance) {
+            revert InsufficientDeposit();
+        }
+
+        credits[beneficiary][token] += amount;
+        totalCredits[token] += amount;
+
+        emit Deposited(beneficiary, token, amount);
+    }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Clarification from BlockSec}\tab
+The project introduces the function \code{depositFrom()} to allow users to convert fire tokens in an atomic manner.
+

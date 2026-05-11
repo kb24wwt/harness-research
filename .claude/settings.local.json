@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git -C D:/harness_research status)",
+      "Bash(gh auth *)"
+    ]
+  }
+}

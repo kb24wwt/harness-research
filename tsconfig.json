@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "paths": {
+      "@harness/*": ["./harness/*"],
+      "@evaluator/*": ["./evaluator/*"]
+    }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "results"]
+}

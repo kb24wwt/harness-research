@@ -1,0 +1,25 @@
+{
+  "project": "example-defi-protocol",
+  "audit_date": "2024-01-01",
+  "source": "Manual audit",
+  "findings": [
+    {
+      "id": "F-001",
+      "severity": "HIGH",
+      "category": "reentrancy",
+      "file": "contracts/Vault.sol",
+      "lines": { "start": 45, "end": 52 },
+      "title": "Reentrancy in withdraw()",
+      "description": "The withdraw function updates state after the external call, allowing a reentrancy attack to drain the vault."
+    },
+    {
+      "id": "F-002",
+      "severity": "MEDIUM",
+      "category": "access-control",
+      "file": "contracts/Governance.sol",
+      "lines": { "start": 112, "end": 118 },
+      "title": "Missing access control on setAdmin()",
+      "description": "The setAdmin function lacks an onlyOwner modifier, allowing any address to become admin."
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+\subsection{Malicious graduation acceleration due to price manipulations}
+\label{subsec:bve_001}
+
+\smallskip\noindent\textbf{Severity}\tab Medium
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \tcode{Version 2}
+ 
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{FireLaunch}, the function \code{recordGraduationCondition()} allows any user to update the variable \code{state.graduationConditionMetAt} once the graduation tick is reached. After this variable is updated, the grace period (i.e.,  \code{registry.gracePeriodDuration()}) begins and the permissionless graduation is enabled following the grace period. However, this design allows the variable \code{state.graduationConditionMetAt} to be updated at any time (e.g.,  immediately after the token launch) through price manipulation in the corresponding pool. Once the grace period ends, any users can trigger the permissionless graduation via the price manipulation. As a result, an attacker could maliciously accelerate the graduation through price manipulations.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireLaunch.sol, firstnumber=522]
+    function recordGraduationCondition(address token) external {
+        LaunchState storage state = launches[token];
+        if (state.graduated) revert AlreadyGraduated();
+        if (state.graduationConditionMetAt != 0) revert ConditionAlreadyRecorded();
+
+        (, int24 currentTick,,,,,) = IUniswapV3Pool(state.pool).slot0();
+        bool canGrad = state.isToken0
+            ? currentTick >= state.graduationTick
+            : currentTick <= state.graduationTick;
+        if (!canGrad) revert ConditionNotMet();
+
+        state.graduationConditionMetAt = block.timestamp;
+        emit GraduationConditionRecorded(token, block.timestamp);
+    }
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=src/FireGraduator.sol, firstnumber=391]
+    function canGraduate(address token) public view returns (bool) {
+        IFireLaunch.LaunchState memory state = launch.getLaunchState(token);
+        if (state.graduated) return false;
+
+        // Force graduation after delay (6 months)
+        if (block.timestamp >= state.createdAt + registry.forceGraduationDelay()) {
+            return true;
+        }
+
+        // Normal graduation via price
+        (, int24 currentTick,,,,,) = IUniswapV3Pool(state.pool).slot0();
+
+        return state.isToken0
+            ? currentTick >= state.graduationTick
+            : currentTick <= state.graduationTick;
+    }
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=src/FireGraduator.sol, firstnumber=425]
+    function graduate(address token) external nonReentrant whenNotPaused {
+        IFireLaunch.LaunchState memory state = launch.getLaunchState(token);
+        if (state.graduated) revert AlreadyGraduated();
+
+        // Check if force graduation is available (6 months elapsed)
+        bool forceGraduationAvailable = block.timestamp >= state.createdAt + registry.forceGraduationDelay();
+
+        // Access control (bypassed for guardian and force graduation)
+        bool isGuardian = msg.sender == registry.guardian();
+        if (!isGuardian && !forceGraduationAvailable) {
+            // Normal graduation requires grace period to have elapsed
+            if (state.graduationConditionMetAt == 0) revert ConditionNotMet();
+            if (block.timestamp < state.graduationConditionMetAt + registry.gracePeriodDuration()) {
+                revert GracePeriodNotElapsed();
+            }
+        }
+
+        // Verify condition still met
+        if (!canGraduate(token)) revert ConditionNotMet();
+
+        // Execute graduation
+        _graduate(token, state);
+    }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Impact}\tab
+As a result, the attacker could maliciously accelerate the graduation via price manipulations.
+
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Add a stricter graduation tick validation (i.e., TWAP validation) for permissionless graduations.
+
+
+\smallskip
+\noindent\textbf{Clarification from BlockSec}\tab
+The project mitigates the risk of unexpected early graduation by introducing the variable  \code{graduationRecordingEnabled}. It is essential for the project to ensure that the variable \code{graduationRecordingEnabled} is updated properly and in a timely manner to prevent potential risks.
+

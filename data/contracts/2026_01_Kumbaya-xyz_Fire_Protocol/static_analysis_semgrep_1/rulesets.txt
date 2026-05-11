@@ -1,0 +1,5 @@
+r/solidity
+p/default
+p/owasp-top-ten
+p/cwe-top-25
+decurity-solidity (local)

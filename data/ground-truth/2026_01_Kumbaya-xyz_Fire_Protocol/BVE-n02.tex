@@ -1,0 +1,7 @@
+\subsection{Potential centralization risks}
+\label{subsec:bve_n02}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In this project, several privileged roles (e.g., \code{registry.owner()}) can conduct sensitive operations, which introduces potential centralization risks. For example, the owner role allows to schedule an NFT migration to a new owner in the contract \code{FireStream}. If the private keys of the privileged accounts are lost or maliciously exploited, it could pose a significant risk to the protocol. Furthermore, if the project intends to establish a delegation contract (e.g., via EIP7702) for privileged roles in the future, it is essential to ensure a well-designed access control within the delegation contract.

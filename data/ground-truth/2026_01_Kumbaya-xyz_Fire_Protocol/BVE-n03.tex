@@ -1,0 +1,54 @@
+\subsection{Ensure role security to prevent NFT theft}
+\label{subsec:bve_n03}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{FireStream}, the function \code{scheduleMigration()} and the function \code{executeMigration()} allow the role owner to schedule and migrate the NFT to a new owner (i.e., \code{newOwner}). The project must ensure the roles \code{owner} and \code{newOwner} are well-protected to prevent potential NFT theft.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireStream.sol, firstnumber=362]
+    function scheduleMigration(address token, address newOwner) external {
+        if (msg.sender != registry.owner()) revert OnlyOwner();
+        if (newOwner == address(0)) revert ZeroAddress();
+
+        TokenInfo storage info = tokenInfo[token];
+        if (info.nftId == 0) revert TokenNotRegistered();
+
+        PendingMigration storage pending = pendingMigrations[token];
+        if (pending.executeAfter != 0) revert MigrationAlreadyPending();
+
+        uint256 executeAfter = block.timestamp + MIGRATION_TIMELOCK;
+        pending.newOwner = newOwner;
+        pending.executeAfter = executeAfter;
+
+        emit MigrationScheduled(token, info.nftId, newOwner, executeAfter);
+    }
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=src/FireStream.sol, firstnumber=401]
+    function executeMigration(address token) external nonReentrant {
+        TokenInfo storage info = tokenInfo[token];
+        if (info.nftId == 0) revert TokenNotRegistered();
+
+        PendingMigration storage pending = pendingMigrations[token];
+        if (pending.executeAfter == 0) revert NoPendingMigration();
+        if (block.timestamp < pending.executeAfter) revert TimelockNotElapsed();
+
+        uint256 nftId = info.nftId;
+        address newOwner = pending.newOwner;
+
+        // Clear the pending migration
+        delete pendingMigrations[token];
+
+        // Clear the reverse lookup
+        delete nftIdToToken[nftId];
+
+        // Clear all token info (nftId, token0, token1, beneficiaries)
+        delete tokenInfo[token];
+
+        // Transfer the NFT to the new owner
+        IERC721(address(nftManager)).safeTransferFrom(address(this), newOwner, nftId);
+
+        emit MigrationExecuted(token, nftId, newOwner);
+    }
+\end{lstlisting}

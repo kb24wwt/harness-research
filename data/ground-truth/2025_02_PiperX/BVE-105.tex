@@ -1,0 +1,60 @@
+%!TEX root = ../main.tex
+            
+\subsection{Incorrect reward calculation in function \tcode{calculatePositionRewards()}}
+\label{subsec:bve_105}
+
+\smallskip\noindent\textbf{Severity}\tab High
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \code{Version 2}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+The function \code{calculatePositionRewards()} does not consider the expirationTime for reward calculation. Specifically, \code{secondsInRangeX128}, which is used to calculate the designated reward, is calculated with (\code{secondsPerLiquidityInsideX128} -\newline \code{lastSecondsPerLiquidityInsideX128}). However, \code{secondsPerLiquidityInsideX128} represents the snapshot of seconds per liquidity for the range at the time of invoking function\newline \code{calculatePositionRewards()} rather than the expirationTime. This can result in the incorrect calculation of user rewards.
+
+\begin{lstlisting}[language=Solidity, caption=contracts/PiperXswapV3Farm.sol, firstnumber=155]
+    function calculatePositionRewards(uint256 stTokenId, uint256 batchId)
+    public view returns (uint256 reward, uint160 secondsPerLiquidityInsideX128)
+    {
+        require(stakingToken.ownerOf(stTokenId) == msg.sender, "Not owner");
+    
+        // Destructure the position tuple into individual variables
+        (
+            ,
+            int24 tickLower,
+            int24 tickUpper,
+            uint128 liquidity,
+            uint160 lastSecondsPerLiquidityInsideX128,
+            // lastUpdateTime      
+        ) = stakingToken.positions(stTokenId);
+    
+        RewardBatch storage batch = rewardBatches[batchId];
+    
+        if (!batch.active || liquidity == 0) return (0, 0);
+
+
+        // Get current secondsPerLiquidity
+        (, secondsPerLiquidityInsideX128,) =
+            poolInfo.pool.snapshotCumulativesInside(tickLower, tickUpper);
+
+
+        // Calculate total seconds for the incentive period
+        uint256 totalSecondsX128 = (batch.expirationTime - batch.startTimestamp) << 128;
+
+
+        // Calculate reward based on time in range
+        uint256 secondsInRangeX128 = uint256(secondsPerLiquidityInsideX128 - lastSecondsPerLiquidityInsideX128);
+    
+        // reward = total_reward * (seconds_in_range * liquidity) / total_seconds
+        reward = (batch.amount * secondsInRangeX128 * liquidity) / totalSecondsX128;
+        return (reward, secondsPerLiquidityInsideX128);
+    }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Impact}\tab 
+This can result in the incorrect calculation of user rewards.
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Revise the logic accordingly. Contract \code{UniswapV3Staker} (\url{https://github.com/Uniswap/v3-staker/blob/main/contracts/UniswapV3Staker.sol}) can be referred to.

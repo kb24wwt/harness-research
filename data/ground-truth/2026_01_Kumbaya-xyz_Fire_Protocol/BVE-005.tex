@@ -1,0 +1,101 @@
+\subsection{Lack of validation on inputs in the function \tcode{giftWithSig()}}
+\label{subsec:bve_005}
+
+\smallskip\noindent\textbf{Severity}\tab Medium
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \tcode{Version 2}
+ 
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the \code{FireLaunch} contract, the function \code{ignite()} enables a creator to launch a fire token. During the token ignition, a portion (i.e., \code{ctx.creatorToVault}) of the fire tokens is converted to credits for the creator in the \code{FuelVault} contract. However, the gifting mechanism in the \code{FuelVault} contract allows the creator to send skimmed tokens to arbitrary creators via the functions \code{gift()} and \code{giftWithSig()}. As a result, users can send their credits to arbitrary recipients. Moreover, the token launcher can specify themselves as the credit recipient to perform an instant withdrawal (i.e., \code{bucket.liquid}) before graduation.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireLaunch.sol, firstnumber=250]
+        // === Send Creator Credits to FuelVault ===
+        if (ctx.creatorToVault > 0) {
+            IERC20(token).safeTransfer(address(fuelVault), ctx.creatorToVault);
+            fuelVault.deposit(msg.sender, token, ctx.creatorToVault);
+        }
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=src/FuelVault.sol, firstnumber=227]
+    function gift(address creator, address token, uint256 amount) external whenNotPaused {
+        _gift(msg.sender, creator, token, amount);
+    }
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=src/FuelVault.sol, firstnumber=278]
+    function _gift(address user, address creator, address token, uint256 amount) internal {
+        if (burnExecuted[token]) revert TokenBurned();
+        if (creator == address(0)) revert ZeroAddress();
+        if (amount == 0) revert ZeroAmount();
+        if (amount < registry.minGiftAmount()) revert AmountTooSmall();
+        if (credits[user][token] < amount) revert InsufficientCredits();
+
+        // Deduct from user credits
+        credits[user][token] -= amount;
+        totalCredits[token] -= amount;
+
+        // Add to creator bucket
+        CreatorBucket storage bucket = creatorBuckets[creator][token];
+
+        // If already graduated, everything goes to liquid (no vesting needed).
+        // This prevents tokens getting stuck when bucket.unlocked is already true.
+        // Semantically: vesting incentivizes creators to stay until graduation,
+        // so post-graduation gifts should be immediately liquid.
+        if (graduated[token]) {
+            bucket.liquid += uint128(amount);
+        } else {
+            // Calculate liquid/vested split (only pre-graduation)
+            uint256 vestedBps = registry.fuelVestedBps();
+            uint256 vestedAmount = (amount * vestedBps) / 10000;
+            uint256 liquidAmount = amount - vestedAmount;
+
+            bucket.liquid += uint128(liquidAmount);
+            bucket.vested += uint128(vestedAmount);
+        }
+
+        totalInBuckets[token] += amount;
+
+        emit Gifted(user, creator, token, amount);
+    }
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=src/FuelVault.sol, firstnumber=318]
+    function withdraw(address token) external nonReentrant whenNotPaused {
+        CreatorBucket storage bucket = creatorBuckets[msg.sender][token];
+
+        // If graduated and not yet unlocked, move vested to liquid
+        if (graduated[token] && !bucket.unlocked && bucket.vested > 0) {
+            bucket.liquid += bucket.vested;
+            emit VestedUnlocked(msg.sender, token, bucket.vested);
+            bucket.vested = 0;
+            bucket.unlocked = true;
+        }
+
+        uint256 liquidAmount = bucket.liquid;
+        if (liquidAmount == 0) revert InsufficientLiquid();
+
+        bucket.liquid = 0;
+        totalInBuckets[token] -= liquidAmount;
+
+        IERC20(token).safeTransfer(msg.sender, liquidAmount);
+
+        emit Withdrawn(msg.sender, token, liquidAmount);
+    }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Impact}\tab
+Users can send their credits to arbitrary recipients and the token launcher can specify themselves as the credit recipient to perform an instant withdrawal (i.e., \code{bucket.liquid}) before graduation.
+
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Revise the code accordingly.
+
+
+\smallskip
+\noindent\textbf{Feedback from the project}\tab
+The project stated that they will ensure the correctness of the credit recipients (i.e., creators) in the backend.
+

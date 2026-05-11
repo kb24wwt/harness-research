@@ -1,0 +1,53 @@
+\subsection{Permanent lock of unused tokens in the contract \tcode{FireGraduator}}
+\label{subsec:bve_004}
+
+\smallskip\noindent\textbf{Severity}\tab Medium
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \tcode{Version 2}
+ 
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{FireGraduator}, the function \code{\_createBondingCurvePositions()} is invoked to create bonding curve positions. This function proportionally divides the input \code{tokensToSell} based on the number of required positions (i.e., the variable \code{numPositions}) and mints the corresponding positions using the calculated amount (i.e., \code{perPosition} = \code{tokensToSell} / \code{numPositions}). However, the calculation of the variable \code{perPosition} (line 201) and the skipping mechanism (line 215) may result in dust or unused fire tokens. As a result, due to the absence of logic to manage these dust or unused fire tokens, they become permanently locked in the contract \code{FireGraduator}.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireGraduator.sol, firstnumber=187]
+    function _createBondingCurvePositions(
+        address token,
+        address pool,
+        int24 tickLower,
+        int24 tickUpper,
+        int24 tickSpacing,
+        bool isToken0,
+        uint16 numPositions,
+        uint256 tokensToSell
+    ) internal {
+        // closeTick is where bonding curve starts (current price)
+        // farTick is graduation tick (where bonding curve ends)
+        int24 closeTick = isToken0 ? tickLower : tickUpper;
+        int24 farTick = isToken0 ? tickUpper : tickLower;
+        uint256 perPosition = PositionLib.tokensPerPosition(tokensToSell, numPositions);
+
+        for (uint256 i = 0; i < numPositions; i++) {
+            // Calculate position ticks - each position extends from startingTick to farTick
+            (int24 posTickLower, int24 posTickUpper) = PositionLib.calculatePositionTicks(
+                i,
+                numPositions,
+                closeTick,
+                farTick,
+                tickSpacing,
+                isToken0
+            );
+
+            // Skip invalid positions
+            if (posTickLower >= posTickUpper) continue;
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Impact}\tab
+Tokens are permanently locked in the contract \code{FireGraduator}, resulting in reduced bonding curve liquidity and loss of funds.
+
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Track the actual amount of tokens used when minting positions, and handle any remaining tokens appropriately.
+

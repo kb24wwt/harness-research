@@ -1,0 +1,37 @@
+%!TEX root = ../main.tex
+
+\subsection{Improper reward distribution in function \tcode{\_distributeReward()}}
+\label{subsec:bve_f02}
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \code{Version 2}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{PiperXswapV3Farm}, the function \code{\_distributeReward()} transfers a calculated reward amount to a user only if the remaining batch reward is sufficient. This differs from the approach in the contract \code{PiperXswapV2Farm}, where the \code{safeRewardTransfer()} function ensures that users receive a reward by transferring the minimum value among the contract's reward balance, the calculated reward amount, and the remaining batch reward.
+This difference in logic means that in scenarios where the remaining batch reward is insufficient, users in the \code{PiperXswapV3Farm} contract may receive no reward at all, whereas the \code{PiperXswapV2Farm} contract guarantees that users are still able to claim a partial reward based on available resources.
+
+\begin{lstlisting}[language=Solidity, caption=PiperXswapV3Farm.sol, firstnumber=268]
+function _distributeReward(address user, uint256 batchId, uint256 amount) internal {
+       RewardBatch storage batch = rewardBatches[batchId];
+      
+       // Skip if amount is 0
+       if (amount == 0) return;
+      
+       // Check if there are enough rewards left
+       require(batch.amount - batch.distributed >= amount, "Insufficient rewards");
+      
+       if (batch.rewardToken == address(0)) {
+           // Native token rewards
+           (bool success, ) = user.call{value: amount}("");
+           require(success, "Native token transfer failed");
+       } else {
+           // ERC20 rewards
+           IERC20(batch.rewardToken).safeTransfer(user, amount);
+       }
+   }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Revise reward distribution in function \code{\_distributeReward()} to align with implementation of the \code{safeRewardTransfer()} function in the \code{PiperXswapV2Farm} contract.

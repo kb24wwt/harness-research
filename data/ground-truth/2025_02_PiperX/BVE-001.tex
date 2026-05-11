@@ -1,0 +1,128 @@
+%!TEX root = ../main.tex
+            
+\subsection{Potential reentrancy vulnerability in function \tcode{safeRewardTransfer()}}
+\label{subsec:bve_001}
+
+\smallskip\noindent\textbf{Severity}\tab High
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \code{Version 2}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the function \code{safeRewardTransfer()} of the contract \code{PiperXV2Farm}, if the batch reward token is native token, the contract uses a low-level call to transfer the reward to users.
+This introduces a potential reentrancy vulnerability. The \code{amountToTransfer} is calculated within the \code{calculatePositionRewards()} function and depends on the \code{\_user.rewardDebt} for its calculation.
+Notably, the \code{\_user.rewardDebt} for users is updated after invoking the \code{safeRewardTransfer()}. An attacker can exploit the reentrancy vulnerability to reenter the \code{\_harvestRewards()} function and claim additional rewards before the \code{\_user.rewardDebt} is properly updated. In this case, the attacker can steal all of the rewards intended for other users, leading to significant impact financial losses. Note, the function \code{\_distributeReward()} in the contract \code{PiperXswapV3Farm} has the same problem.
+
+\begin{lstlisting}[language=Solidity, caption=contracts/PiperXswapV2Farm.sol, firstnumber=239]
+    function safeRewardTransfer(address _to, uint256 _batchId, uint256 _amount) internal {
+        RewardBatch storage batch = rewardBatches[_batchId];
+       
+        // Calculate remaining rewards in this batch
+        uint256 remainingInBatch = batch.amount - batch.distributed;
+        uint256 rewardBal = batch.rewardToken == address(0) ?
+            address(this).balance :
+            IERC20(batch.rewardToken).balanceOf(address(this));
+       
+        // Take the minimum of: requested amount, remaining in batch, and actual balance
+        uint256 amountToTransfer = Math.min(Math.min(_amount, remainingInBatch), rewardBal);
+ 
+ 
+        if (amountToTransfer > 0) {
+            // Update distributed amount before transfer
+            batch.distributed += amountToTransfer;
+           
+            if (batch.rewardToken == address(0)) {
+                (bool success, ) = _to.call{value: amountToTransfer}("");
+                require(success, "Native token transfer failed");
+            } else {
+                IERC20(batch.rewardToken).safeTransfer(_to, amountToTransfer);
+            }
+        }
+    } 
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=contracts/PiperXswapV2Farm.sol, firstnumber=201]
+    return _user.amount * accRewardPerShare / ACC_REWARD_PRECISION - _user.rewardDebt[_batchId];
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=contracts/PiperXswapV2Farm.sol, firstnumber=204]
+    function _harvestRewards(address _user) internal {
+       UserInfo storage user = userInfo[_user];
+       for (uint256 i = 0; i < rewardBatches.length; i++) {
+           uint256 pending = _calculatePendingReward(user, i);
+           if (pending > 0) {
+               safeRewardTransfer(_user, i, pending);
+               emit RewardsHarvested(_user, i, pending);
+           }
+       }
+   }
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=contracts/PiperXswapV3Farm.sol, firstnumber=170]
+    function claimPosition(uint256 stTokenId) external {
+        require(stakingToken.ownerOf(stTokenId) == msg.sender, "Not owner");
+       
+        // Destructure the position tuple
+        (
+            ,  // tokenId
+            ,
+            ,
+            ,
+            uint160 lastSecondsPerLiquidityInsideX128,
+            // lastUpdateTime
+        ) = stakingToken.positions(stTokenId);
+       
+        for (uint256 j = 0; j < rewardBatches.length; j++) {
+            RewardBatch storage batch = rewardBatches[j];
+            if (batch.active) {
+                (uint256 reward, uint160 currentSecondsPerLiquidity) = calculatePositionRewards(stTokenId, j);
+                if (reward > 0) {
+                    // Update position state
+                    lastSecondsPerLiquidityInsideX128 = currentSecondsPerLiquidity;
+ 
+ 
+                    // Update batch distributed amount
+                    batch.distributed += reward;
+ 
+ 
+                    // Transfer reward
+                    _distributeReward(msg.sender, j, reward);
+                    emit RewardsClaimed(msg.sender, j, reward);
+                }
+            }
+        }
+ 
+ 
+        stakingToken.updatePosition(stTokenId, lastSecondsPerLiquidityInsideX128);
+    } 
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=contracts/PiperXswapV3Farm.sol, firstnumber=261]
+    function _distributeReward(address user, uint256 batchId, uint256 amount) internal {
+       RewardBatch storage batch = rewardBatches[batchId];
+      
+       // Skip if amount is 0
+       if (amount == 0) return;
+      
+       // Check if there are enough rewards left
+       require(batch.amount - batch.distributed >= amount, "Insufficient rewards");
+      
+       if (batch.rewardToken == address(0)) {
+           // Native token rewards
+           (bool success, ) = user.call{value: amount}("");
+           require(success, "Native token transfer failed");
+       } else {
+           // ERC20 rewards
+           IERC20(batch.rewardToken).safeTransfer(user, amount);
+       }
+   }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Impact}\tab 
+The attacker can steal all the rewards intended for other users, leading to significant impact financial losses.
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Implement \code{Checks-Effects-Interactions} pattern. Update the rewardDebt for the user before the external call in the function \code{\_harvestRewards()} of the contract \code{PiperXswapV2Farm}. And update the user position by invoking the function \code{updatePosition()} before the external call in the function \code{claimPosition()} of the contract \code{PiperXswapV3Farm} as well.

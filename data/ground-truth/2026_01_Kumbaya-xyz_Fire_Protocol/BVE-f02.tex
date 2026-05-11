@@ -1,0 +1,26 @@
+\subsection{Revise semantically inaccurate events and errors}
+\label{subsec:bve_f02}
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \tcode{Version 2}
+ 
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+In the contract \code{FireLaunch}, the function \code{\_validateBounds()} emits an event \code{ZeroPositions} when checking the number of positions against the bound \code{minPosition()}. Additionally, the function \code{\_validateRegistryRequirements()} reverts with an error \code{TickLowerMismatch} when the matching process fails. The mentioned events and errors are semantically inaccurate. It is recommended to revise these events and errors for better readability.
+
+\begin{lstlisting}[language=Solidity, caption=src/FireLaunch.sol, firstnumber=411]
+        if (params.numPositions < registry.minPositions()) revert ZeroPositions();
+\end{lstlisting}
+
+\begin{lstlisting}[language=Solidity, caption=src/FireLaunch.sol, firstnumber=436]
+        if (reqTickLower != 0 && reqTickUpper != 0) {
+            bool normalMatch = (params.tickLower == reqTickLower && params.tickUpper == reqTickUpper);
+            bool reverseMatch = (params.tickLower == -reqTickUpper && params.tickUpper == -reqTickLower);
+            if (!normalMatch && !reverseMatch) revert TickLowerMismatch();
+        }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Revise improper events and errors.
+

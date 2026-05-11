@@ -1,0 +1,26 @@
+{
+  // 实验标识符（用于 results/ 目录命名）
+  "experiment_id": "exp-004-claude-code-style",
+
+  "dimensions": {
+    // 压缩策略：opencode-native | codex-style | gemini-style | claude-code-style
+    "compaction_strategy": "claude-code-style",
+
+    // 目标模型（仅用于记录元数据，实际模型由 opencode-local 自身配置决定）
+    "model": "z-ai/glm-5.1"
+  },
+
+  "opencode": {
+    // opencode-local 服务地址
+    "base_url": "http://localhost:4096",
+    // 目标项目工作目录（opencode 需要在此目录启动）
+    "project_dir": "D:/harness_research/data/contracts/2026_01_Kumbaya-xyz_Fire_Protocol/source"
+  },
+
+  "evaluation": {
+    "target_project": "data/contracts/2026_01_Kumbaya-xyz_Fire_Protocol/source",
+    "ground_truth": "data/ground-truth/2026_01_Kumbaya-xyz_Fire_Protocol.json",
+    // 每个合约的最大 token 预算（超出则记录并跳过）
+    "max_token_budget": 500000
+  }
+}

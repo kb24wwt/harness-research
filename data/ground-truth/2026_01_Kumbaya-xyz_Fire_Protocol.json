@@ -1,0 +1,61 @@
+{
+  "project": "2026_01_Kumbaya-xyz_Fire_Protocol",
+  "audit_date": "2026-01",
+  "source": "BlockSec (BVE series)",
+  "findings": [
+    {
+      "id": "BVE-001",
+      "severity": "MEDIUM",
+      "category": "front-running",
+      "file": "src/FireLaunch.sol",
+      "lines": { "start": 522, "end": 535 },
+      "title": "Malicious graduation acceleration due to price manipulations",
+      "description": "recordGraduationCondition() allows updating graduationConditionMetAt via price manipulation in the corresponding pool, enabling malicious early graduation once grace period elapses."
+    },
+    {
+      "id": "BVE-002",
+      "severity": "MEDIUM",
+      "category": "dos-revert",
+      "file": "src/FireLaunch.sol",
+      "lines": { "start": 302, "end": 317 },
+      "title": "Token ignition may fail due to front-running attacks",
+      "description": "_setupPool() reverts if pool already exists and is initialized; attacker can front-run ignite() to pre-create the pool and cause permanent DoS."
+    },
+    {
+      "id": "BVE-003",
+      "severity": "MEDIUM",
+      "category": "logic-error",
+      "file": "src/FireLaunch.sol",
+      "lines": { "start": 434, "end": 440 },
+      "title": "Circumvention of tick validation in _validateRegistryRequirements()",
+      "description": "setRequiredTickLower/Upper() allow zero values; tick validation uses non-zero check, so zero-valued ticks skip validation and creators can set arbitrary bonding curve ranges."
+    },
+    {
+      "id": "BVE-004",
+      "severity": "MEDIUM",
+      "category": "logic-error",
+      "file": "src/FireGraduator.sol",
+      "lines": { "start": 187, "end": 216 },
+      "title": "Permanent lock of unused tokens in FireGraduator",
+      "description": "_createBondingCurvePositions() integer division (perPosition = tokensToSell / numPositions) and position skipping leave dust/unused tokens permanently locked in FireGraduator."
+    },
+    {
+      "id": "BVE-005",
+      "severity": "MEDIUM",
+      "category": "access-control",
+      "file": "src/FuelVault.sol",
+      "lines": { "start": 227, "end": 229 },
+      "title": "Lack of validation on inputs in giftWithSig() allows pre-graduation withdrawal",
+      "description": "gift()/giftWithSig() allow sending credits to arbitrary recipients including the sender, enabling token launchers to instantly withdraw liquid credits before graduation."
+    },
+    {
+      "id": "BVE-006",
+      "severity": "LOW",
+      "category": "logic-error",
+      "file": "src/FireStream.sol",
+      "lines": { "start": 401, "end": 423 },
+      "title": "Lack of fee collection in executeMigration()",
+      "description": "executeMigration() transfers NFT and clears tokenInfo without collecting accrued fees first, causing whitelisted beneficiaries to lose entitled fees."
+    }
+  ]
+}

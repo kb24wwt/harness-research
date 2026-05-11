@@ -1,0 +1,48 @@
+%!TEX root = ../main.tex
+            
+\subsection{Potential incorrect \tcode{secondsPerLiquidityInsideX128} for batches in function \tcode{stake()}}
+\label{subsec:bve_104}
+
+\smallskip\noindent\textbf{Severity}\tab High
+
+\smallskip\noindent\textbf{Status}\tab Fixed in \code{Version 2}
+
+\smallskip\noindent\textbf{Introduced by}\tab \code{Version 1}
+
+\smallskip\noindent\textbf{Description}\tab
+The function \code{stake()} retrieves the variable \code{secondsPerLiquidityInsideX128} and stores it in the staked NFT for users. However, the reward batches that have not started will also use this value instead of the time when the reward batch starts. Therefore, users who stake before the start of batches may claim more rewards than they should.
+
+\begin{lstlisting}[language=Solidity, caption=ontracts/PiperXswapV3Farm.sol, firstnumber=119]
+    function stake(uint256 tokenId) external returns (uint256 stTokenId) {
+        (
+            ,  // nonce
+            ,  // operator
+            ,  // token0
+            ,  // token1
+            ,  // fee
+            int24 tickLower,
+            int24 tickUpper,
+            uint128 liquidity,
+            ,  // feeGrowthInside0LastX128
+            ,  // feeGrowthInside1LastX128
+            ,  // tokensOwed0
+            // tokensOwed1
+        ) = poolInfo.nftPositionManager.positions(tokenId);
+       
+        require(liquidity > 0, "No liquidity");
+       
+        IERC721(address(poolInfo.nftPositionManager)).safeTransferFrom(msg.sender, address(this), tokenId);
+       
+        (,uint160 secondsPerLiquidityInsideX128,) =
+            poolInfo.pool.snapshotCumulativesInside(tickLower, tickUpper); 
+        // ...
+    }
+\end{lstlisting}
+
+\smallskip
+\noindent\textbf{Impact}\tab 
+Users who stake before the start of batches may claim more rewards.
+
+\smallskip
+\noindent\textbf{Suggestion}\tab
+Revise the logic accordingly.
